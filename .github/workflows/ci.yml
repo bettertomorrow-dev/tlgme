@@ -26,6 +26,10 @@ jobs:
           go-version: 1.27.x
           cache: true
 
+      - name: Check piped installer without COLORFGBG
+        run: |
+          script --quiet --return --command 'env -u COLORFGBG TERM=xterm bash -c "cat install.sh | bash -s -- --preview --scenario update --platform linux --arch amd64 --version v0.1.4"' /dev/null < /dev/null
+
       - name: Check formatting
         run: |
           unformatted="$(gofmt -l .)"
