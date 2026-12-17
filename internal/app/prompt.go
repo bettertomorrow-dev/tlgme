@@ -67,7 +67,7 @@ func (app application) runPrompt(ctx context.Context, token string, chatID any, 
 		case "HTML":
 			label = html.EscapeString(label)
 		case "MarkdownV2":
-			label = bot.EscapeMarkdown(strings.ReplaceAll(label, `\`, `\\`))
+			label = bot.EscapeMarkdown(label)
 		}
 		answeredText := message.text + "\n\nAnswer: " + label
 		if err := app.appendAnswer(ctx, token, numericChatID, msgID, answeredText, message.attachment != nil, message.parseMode); err != nil {

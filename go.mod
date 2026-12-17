@@ -3,12 +3,12 @@ module github.com/bettertomorrow-dev/tlgme
 go 1.25.0
 
 require (
-	github.com/charmbracelet/bubbles v1.0.0
-	github.com/charmbracelet/bubbletea v1.3.10
-	github.com/charmbracelet/lipgloss v1.1.0
-	github.com/charmbracelet/x/ansi v0.11.9
+	github.com/charmbracelet/bubbles v1.0.1
+	github.com/charmbracelet/bubbletea v1.3.11
+	github.com/charmbracelet/lipgloss v1.1.1
+	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/charmbracelet/x/term v0.2.2
-	github.com/go-telegram/bot v1.28.0
+	github.com/go-telegram/bot v1.31.0
 	github.com/minio/selfupdate v0.6.0
 	github.com/muesli/termenv v0.16.0
 )
