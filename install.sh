@@ -60,7 +60,8 @@ if [[ -t 1 && "${TERM:-}" != "dumb" ]]; then
   cyan=$'\033[36m'
   red=$'\033[31m'
   reset=$'\033[0m'
-  background="${COLORFGBG##*;}"
+  background="${COLORFGBG:-}"
+  background="${background##*;}"
   if [[ "$background" =~ ^[0-9]+$ && "$background" -ge 7 ]]; then
     secondary=$'\033[90m'
   else
