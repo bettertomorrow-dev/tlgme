@@ -38,6 +38,9 @@ jobs:
             exit 1
           fi
 
+      - name: Check piped installer terminal handoff
+        run: python3 tests/test_installer_tty.py
+
       - name: Verify modules
         run: go mod verify
 
