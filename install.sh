@@ -350,7 +350,7 @@ main() {
   setup_answer="$(prompt)"
   printf '\n'
   if [[ ! "$setup_answer" =~ ^[Nn]$ ]]; then
-    exec "$install_dir/tlgme"
+    exec "$install_dir/tlgme" </dev/tty
   fi
   success 'Run `tlgme` whenever you are ready to finish setup.'
 }
