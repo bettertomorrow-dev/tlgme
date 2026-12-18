@@ -188,6 +188,12 @@ func (w wizard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			// Keystrokes during the probe are buffered in the input so
 			// fast typing is not lost before the greeting appears.
+			if msg.Type == tea.KeyRunes && msg.Paste {
+				// Remove terminal paste wrappers before textinput strips ESC bytes.
+				text := strings.ReplaceAll(string(msg.Runes), "\x1b[200~", "")
+				text = strings.ReplaceAll(text, "\x1b[201~", "")
+				msg.Runes = []rune(text)
+			}
 			var cmd tea.Cmd
 			w.input, cmd = w.input.Update(msg)
 			return w, cmd

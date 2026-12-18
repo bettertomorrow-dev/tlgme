@@ -675,3 +675,44 @@ func TestWizardSmokeRun(t *testing.T) {
 		t.Fatalf("saved config %#v", cfg)
 	}
 }
+
+func TestSetupTokenInput(t *testing.T) {
+	const token = "123456789:FAKE_test_token"
+	for _, input := range []struct{ name, keys string }{
+		{"typed", token + "\r"},
+		{"paste", "\x1b[200~" + token + "\x1b[201~\r"},
+		{"wrapped paste", "\x1b[200~\x1b[200~" + token + "\x1b[201~\x1b[201~\r"},
+	} {
+		t.Run(input.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.json")
+			var out bytes.Buffer
+			app := testApplication(nil)
+			app.stdout = &out
+			app.stdin = delayedInput(input.keys)
+			app.configPath = func() (string, error) { return path, nil }
+			app.validateToken = func(_ context.Context, got string) (string, error) {
+				if got != token {
+					return "", fmt.Errorf("input retained paste markers")
+				}
+				return "testbot", nil
+			}
+			app.learn = func(context.Context, string, time.Time) (int64, error) { return 77, nil }
+			app.send = func(context.Context, string, any, outgoing) (int, error) { return 1, nil }
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := app.run(ctx, nil); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := loadConfig(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.BotToken != token {
+				t.Fatal("saved token differs from input")
+			}
+			if strings.Contains(out.String(), token) {
+				t.Fatal("token appeared in output")
+			}
+		})
+	}
+}
