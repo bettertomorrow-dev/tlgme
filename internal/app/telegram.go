@@ -117,6 +117,24 @@ func sendOutgoing(ctx context.Context, token string, chatID any, message outgoin
 }
 
 func sendOutgoingAttempt(ctx context.Context, client *bot.Bot, chatID any, message outgoing) (int, error) {
+	if message.richFormat != "" {
+		var content models.InputRichMessage
+		if message.richFormat == "html" {
+			content.HTML = message.text
+		} else {
+			content.Markdown = message.text
+		}
+		msg, err := client.SendRichMessage(ctx, &bot.SendRichMessageParams{
+			ChatID: chatID, RichMessage: content, DisableNotification: message.silent,
+		})
+		if err != nil {
+			return 0, err
+		}
+		if msg == nil || msg.RichMessage == nil || len(msg.RichMessage.Blocks) == 0 {
+			return 0, errors.New("Telegram did not confirm rich message content, delivery uncertain")
+		}
+		return msg.ID, nil
+	}
 	if message.attachment == nil {
 		params := newSendMessageParams(chatID, message)
 		msg, err := client.SendMessage(ctx, params)
