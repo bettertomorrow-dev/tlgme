@@ -141,11 +141,50 @@ The selected mode also applies to attachment captions and prompt questions.
 Button-answer edits preserve formatting and append the answer as literal text.
 Check-ins and timeout notices remain plain text.
 
-Telegram limits messages to 4096 characters and captions to 1024 after parsing
+Telegram limits ordinary messages to 4096 characters and captions to 1024 after parsing
 formatting. Plain captions are checked locally by Unicode character count;
 Telegram validates formatted lengths and markup. Invalid markup fails with an
 error, without a plain-text retry. Dry runs show the selected mode but cannot
 validate Telegram markup or its parsed length.
+
+## Send a Rich Message
+
+Choose `--rich` explicitly for a structured report or native table. Use a UTF-8
+file or `-` for stdin. Keep ordinary notifications and questions on `--text`.
+
+```bash
+tlgme --rich - --retry 0 <<'EOF_MD'
+# Build times
+
+| Step | Seconds |
+| --- | ---: |
+| Compile | 25 |
+| Test | 15 |
+EOF_MD
+
+tlgme --rich report.md --silent
+tlgme --rich-html report.html
+tlgme --rich-html - --dry-run < report.html
+```
+
+Each command stands alone. Rich Markdown supports pipe tables with a header
+and separator row, lists, quotes, fenced code, `$$E=mc^2$$` and
+`<details><summary>More</summary>Notes</details>`. Use Rich HTML for finer
+control over tables. Keep MarkdownV2 escaping out of Rich Markdown.
+
+[Telegram limits](https://core.telegram.org/bots/api#rich-message-formatting-options)
+include 32,768 text characters including formula source and emoji alternatives,
+500 blocks including nested blocks, list items and table rows, 16 nesting
+levels, 20 columns per table and 50 media attachments. TlgMe accepts up to
+1 MiB of raw markup. Telegram checks the parsed limits and syntax.
+`--dry-run` only checks local input and reports the rich format.
+
+TlgMe sends one [sendRichMessage](https://core.telegram.org/bots/api#sendrichmessage)
+request per attempt using either Markdown or HTML. It accepts no raw block
+JSON or media uploads in this mode. Omit `--text`, `--parse-mode`, attachments
+and `--prompt`. Use `--retry 0` for one attempt. If delivery is uncertain,
+do not resend. If `tlgme --help` lacks `--rich`, use a current checkout build
+or report the missing feature. Never substitute a padded table or screenshot.
 
 ## Send an image or file
 
@@ -177,7 +216,7 @@ message, so retrying a transport failure may produce a duplicate message.
 
 ## Validate a send without sending it
 
-Add `--dry-run` to a message, image, or file command to resolve settings and
+Add `--dry-run` to any send command to resolve settings and
 the outgoing payload without contacting Telegram:
 
 ```bash

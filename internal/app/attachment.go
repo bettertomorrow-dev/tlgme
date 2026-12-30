@@ -25,6 +25,7 @@ type attachment struct {
 }
 
 type outgoing struct {
+	richFormat string
 	text       string
 	parseMode  string
 	attachment *attachment
@@ -37,6 +38,32 @@ type outgoing struct {
 
 func (opts cliOptions) outgoing(stdin io.Reader) (outgoing, error) {
 	message := outgoing{text: opts.text.value, parseMode: opts.parseMode.value, buttons: opts.buttons, silent: opts.silent, retries: opts.retry.value}
+	if path := opts.richPath(); path != "" {
+		message.richFormat = "markdown"
+		if opts.richHTML.set {
+			message.richFormat = "html"
+		}
+		if path != "-" {
+			file, err := os.Open(path)
+			if err != nil {
+				return outgoing{}, err
+			}
+			defer file.Close()
+			stdin = file
+		}
+		// Bound raw markup separately from Telegram's parsed text limit.
+		const maxSource = 1 << 20
+		data, err := io.ReadAll(io.LimitReader(stdin, maxSource+1))
+		if err != nil {
+			return outgoing{}, err
+		}
+		if len(data) > maxSource || !utf8.Valid(data) || len(bytes.TrimSpace(data)) == 0 {
+			return outgoing{}, errors.New("rich input must be non-empty UTF-8 up to 1 MiB")
+		}
+		message.text = string(data)
+		message.parseMode = ""
+		return message, nil
+	}
 	source := opts.image
 	if opts.file.set {
 		source = opts.file

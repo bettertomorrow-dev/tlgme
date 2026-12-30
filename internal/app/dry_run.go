@@ -34,7 +34,11 @@ func (app application) runDryRun(chatID *chatTarget, prompt bool, message outgoi
 			fmt.Fprintln(app.stdout, "byte-size: unknown")
 		}
 	}
-	fmt.Fprintf(app.stdout, "parse-mode: %s\n", cmp.Or(message.parseMode, "plain"))
+	if message.richFormat != "" {
+		fmt.Fprintf(app.stdout, "rich-format: %s\n", message.richFormat)
+	} else {
+		fmt.Fprintf(app.stdout, "parse-mode: %s\n", cmp.Or(message.parseMode, "plain"))
+	}
 	fmt.Fprintf(app.stdout, "prompt: %t\n", prompt)
 	fmt.Fprintf(app.stdout, "button-count: %d\n", len(message.buttons))
 	return nil

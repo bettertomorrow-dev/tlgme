@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
@@ -50,6 +51,8 @@ func (s *stringList) Set(value string) error {
 func (s *stringList) String() string { return strings.Join(*s, ",") }
 
 type cliOptions struct {
+	rich       stringOption
+	richHTML   stringOption
 	parseMode  stringOption
 	text       stringOption
 	image      stringOption
@@ -77,11 +80,21 @@ type settings struct {
 	chatID *chatTarget
 }
 
+func (opts cliOptions) richPath() string {
+	return cmp.Or(opts.rich.value, opts.richHTML.value)
+}
+
+func (opts cliOptions) hasMessage() bool {
+	return opts.text.set || opts.image.set || opts.file.set || opts.rich.set || opts.richHTML.set
+}
+
 func parseCLI(args []string) (cliOptions, error) {
 	opts := cliOptions{retry: intOption{value: defaultRetryAttempts}, parseMode: stringOption{value: "HTML"}}
 	flags := flag.NewFlagSet("tlgme", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	flags.Var(&opts.parseMode, "parse-mode", "HTML (default), MarkdownV2, or plain text")
+	flags.Var(&opts.rich, "rich", "Rich Markdown path or - for stdin")
+	flags.Var(&opts.richHTML, "rich-html", "Rich HTML path or - for stdin")
 	flags.Var(&opts.text, "text", "message or question text")
 	flags.Var(&opts.image, "image", "image URL, path, data URI, base64 data, or - for stdin")
 	flags.Var(&opts.file, "file", "file URL, path, data URI, base64 data, or - for stdin")
@@ -104,6 +117,14 @@ func parseCLI(args []string) (cliOptions, error) {
 
 	if err := flags.Parse(args); err != nil {
 		return cliOptions{}, fmt.Errorf("%w\n\n%s", err, usageText)
+	}
+	if opts.rich.set || opts.richHTML.set {
+		if opts.rich.set && opts.richHTML.set || opts.text.set || opts.image.set || opts.file.set || opts.parseMode.set || opts.prompt {
+			return cliOptions{}, errors.New("choose only one of --rich or --rich-html, without --text, --parse-mode, attachments or --prompt")
+		}
+		if strings.TrimSpace(opts.richPath()) == "" {
+			return cliOptions{}, errors.New("rich messages require a file path or - for stdin")
+		}
 	}
 	if opts.parseMode.set {
 		if opts.parseMode.value != "HTML" && opts.parseMode.value != "MarkdownV2" && opts.parseMode.value != "plain" {
@@ -140,13 +161,13 @@ func parseCLI(args []string) (cliOptions, error) {
 		return cliOptions{}, fmt.Errorf("unexpected positional arguments: %s\n\n%s", strings.Join(flags.Args(), " "), usageText)
 	}
 	if opts.version {
-		if opts.text.set || opts.image.set || opts.file.set || opts.filename.set || opts.prompt || opts.retry.set || opts.timeoutSet || opts.silent || len(opts.buttons) > 0 || opts.learn || opts.token.set || opts.chatID.set || opts.setToken.set || opts.setChatID.set || opts.update || opts.dryRun {
+		if opts.hasMessage() || opts.filename.set || opts.prompt || opts.retry.set || opts.timeoutSet || opts.silent || len(opts.buttons) > 0 || opts.learn || opts.token.set || opts.chatID.set || opts.setToken.set || opts.setChatID.set || opts.update || opts.dryRun {
 			return cliOptions{}, errors.New("--version cannot be combined with other options")
 		}
 		return opts, nil
 	}
 	if opts.update {
-		if opts.text.set || opts.image.set || opts.file.set || opts.filename.set || opts.prompt || opts.retry.set || opts.timeoutSet || opts.silent || len(opts.buttons) > 0 || opts.learn || opts.token.set || opts.chatID.set || opts.setToken.set || opts.setChatID.set || opts.dryRun {
+		if opts.hasMessage() || opts.filename.set || opts.prompt || opts.retry.set || opts.timeoutSet || opts.silent || len(opts.buttons) > 0 || opts.learn || opts.token.set || opts.chatID.set || opts.setToken.set || opts.setChatID.set || opts.dryRun {
 			return cliOptions{}, errors.New("--update cannot be combined with other options")
 		}
 		return opts, nil
@@ -154,7 +175,7 @@ func parseCLI(args []string) (cliOptions, error) {
 
 	setMode := opts.setToken.set || opts.setChatID.set
 	if setMode {
-		if opts.text.set || opts.image.set || opts.file.set || opts.filename.set || opts.prompt || opts.retry.set || opts.timeoutSet || opts.silent || len(opts.buttons) > 0 || opts.learn || opts.token.set || opts.chatID.set || opts.dryRun {
+		if opts.hasMessage() || opts.filename.set || opts.prompt || opts.retry.set || opts.timeoutSet || opts.silent || len(opts.buttons) > 0 || opts.learn || opts.token.set || opts.chatID.set || opts.dryRun {
 			return cliOptions{}, errors.New("--set-token and --set-chat-id cannot be combined with action or override flags")
 		}
 		if opts.setToken.set && strings.TrimSpace(opts.setToken.value) == "" {
@@ -172,8 +193,8 @@ func parseCLI(args []string) (cliOptions, error) {
 		if opts.dryRun {
 			return cliOptions{}, errors.New("--dry-run cannot be combined with --learn")
 		}
-		if opts.text.set || opts.image.set || opts.file.set || opts.filename.set || opts.prompt || opts.retry.set || opts.timeoutSet || opts.silent || len(opts.buttons) > 0 {
-			return cliOptions{}, errors.New("--learn cannot be combined with --text, --image, --file, --filename, --prompt, or --button")
+		if opts.hasMessage() || opts.filename.set || opts.prompt || opts.retry.set || opts.timeoutSet || opts.silent || len(opts.buttons) > 0 {
+			return cliOptions{}, errors.New("--learn cannot be combined with --text, --rich, --rich-html, --image, --file, --filename, --prompt, or --button")
 		}
 		if opts.chatID.set {
 			return cliOptions{}, errors.New("--learn cannot be combined with --chat-id")
@@ -194,8 +215,8 @@ func parseCLI(args []string) (cliOptions, error) {
 	if opts.retry.value < 0 {
 		return cliOptions{}, errors.New("--retry must be zero or greater")
 	}
-	if opts.retry.set && !opts.text.set && !opts.image.set && !opts.file.set {
-		return cliOptions{}, errors.New("--retry requires --text, --image, or --file")
+	if opts.retry.set && !opts.hasMessage() {
+		return cliOptions{}, errors.New("--retry requires --text, --rich, --rich-html, --image, or --file")
 	}
 	if opts.filename.set && !opts.image.set && !opts.file.set {
 		return cliOptions{}, errors.New("--filename requires --image or --file")
@@ -203,8 +224,8 @@ func parseCLI(args []string) (cliOptions, error) {
 	if opts.prompt && !opts.text.set {
 		return cliOptions{}, errors.New("--prompt requires --text")
 	}
-	if opts.silent && !opts.text.set && !opts.image.set && !opts.file.set {
-		return cliOptions{}, errors.New("--silent requires --text, --image, or --file")
+	if opts.silent && !opts.hasMessage() {
+		return cliOptions{}, errors.New("--silent requires --text, --rich, --rich-html, --image, or --file")
 	}
 	if opts.timeoutSet && !opts.prompt {
 		return cliOptions{}, errors.New("--timeout requires --prompt")
@@ -217,8 +238,8 @@ func parseCLI(args []string) (cliOptions, error) {
 			return cliOptions{}, errors.New("--button requires a non-empty label")
 		}
 	}
-	if opts.dryRun && !opts.text.set && !opts.image.set && !opts.file.set {
-		return cliOptions{}, errors.New("--dry-run requires --text, --image, or --file")
+	if opts.dryRun && !opts.hasMessage() {
+		return cliOptions{}, errors.New("--dry-run requires --text, --rich, --rich-html, --image, or --file")
 	}
 	if opts.parseMode.value == "plain" {
 		opts.parseMode.value = ""
@@ -228,6 +249,8 @@ func parseCLI(args []string) (cliOptions, error) {
 
 const usageText = `Usage:
   tlgme --text "message"
+  tlgme --rich PATH|-
+  tlgme --rich-html PATH|-
   tlgme --image SOURCE [--text "caption"]
   tlgme --file SOURCE [--filename NAME] [--text "caption"]
   tlgme --text "question" --prompt [--button LABEL ...]
@@ -236,6 +259,8 @@ const usageText = `Usage:
   tlgme --set-chat-id ID
 
 Options:
+  --rich PATH        Send Rich Markdown from a file or - for stdin.
+  --rich-html PATH   Send Rich HTML from a file or - for stdin.
   --text TEXT        Message or question text.
   --parse-mode MODE  HTML (default), MarkdownV2, or plain text.
   --image SOURCE     Send an inline image from a URL, path, data URI, base64 data, or stdin.

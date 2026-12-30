@@ -183,7 +183,7 @@ func (app application) run(ctx context.Context, args []string) error {
 		return app.runDryRun(resolved.chatID, opts.prompt, message)
 	}
 
-	if opts.text.set || opts.image.set || opts.file.set {
+	if opts.hasMessage() {
 		if missing := missingSettings(resolved); len(missing) > 0 {
 			return app.notConfigured(missing...)
 		}

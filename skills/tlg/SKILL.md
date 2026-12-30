@@ -1,7 +1,8 @@
 ---
 name: tlg
 description: >
-  Sends Telegram messages with normal agent-chat formatting via tlgme when a task finishes,
+  Sends Telegram notifications and native Rich Messages with tables, formulas,
+  headings and collapsible sections via tlgme,
   or blocks on a Telegram question by adding --prompt to a tlgme command when
   the agent needs the user's input. Use when the user invokes /tlg or $tlg,
   asks to notify them in Telegram, send them a message, ping in tlg, or says
@@ -41,6 +42,45 @@ instructions: [tlgme README](https://github.com/bettertomorrow-dev/tlgme#readme)
 `--retry N` to set the number of additional attempts, or `--retry 0` for one
 attempt. A transport failure can happen after Telegram accepts a message, so a
 retry may deliver a duplicate. Do not add your own retry loop around `tlgme`.
+
+## Send a Rich Message
+
+With tlgme v0.2.0 or later, choose `--rich` explicitly for a structured report or native table. Use a UTF-8
+file or `-` for stdin. Keep ordinary notifications and questions on `--text`.
+
+```bash
+tlgme --rich - --retry 0 <<'EOF_MD'
+# Build times
+
+| Step | Seconds |
+| --- | ---: |
+| Compile | 25 |
+| Test | 15 |
+EOF_MD
+
+tlgme --rich report.md --silent
+tlgme --rich-html report.html
+tlgme --rich-html - --dry-run < report.html
+```
+
+Each command stands alone. Rich Markdown supports pipe tables with a header
+and separator row, lists, quotes, fenced code, `$$E=mc^2$$` and
+`<details><summary>More</summary>Notes</details>`. Use Rich HTML for finer
+control over tables. Keep MarkdownV2 escaping out of Rich Markdown.
+
+[Telegram limits](https://core.telegram.org/bots/api#rich-message-formatting-options)
+include 32,768 text characters including formula source and emoji alternatives,
+500 blocks including nested blocks, list items and table rows, 16 nesting
+levels, 20 columns per table and 50 media attachments. TlgMe accepts up to
+1 MiB of raw markup. Telegram checks the parsed limits and syntax.
+`--dry-run` only checks local input and reports the rich format.
+
+TlgMe sends one [sendRichMessage](https://core.telegram.org/bots/api#sendrichmessage)
+request per attempt using either Markdown or HTML. It accepts no raw block
+JSON or media uploads in this mode. Omit `--text`, `--parse-mode`, attachments
+and `--prompt`. Use `--retry 0` for one attempt. If delivery is uncertain,
+do not resend. If `tlgme --help` lacks `--rich`, use a current checkout build
+or report the missing feature. Never substitute a padded table or screenshot.
 
 ## Quiet delivery
 
@@ -150,7 +190,7 @@ user decide. Keep the full plan in chat unless the user asks for it in Telegram.
 
 ## Message content
 
-Write agent-authored Telegram messages with the same formatting you would use
+Write ordinary agent-authored Telegram messages with the same formatting you would use
 in the agent chat. Translate that formatting into Telegram HTML before sending;
 tlgme does not convert Markdown automatically. This applies to completion pings,
 questions, proposals, and attachment captions.
@@ -184,11 +224,9 @@ meaning and structure of normal chat formatting with these equivalents:
 | Spoilers | `<tg-spoiler>...</tg-spoiler>` |
 | Lists and paragraphs | Literal newlines, `•` bullets, or numbered lines |
 
-Use the formatting the content calls for, just as in chat. A brief plain sentence
-can still be sent with the default HTML mode; decorative tags are not required. Adapt Markdown
-headings to bold text and tables to short lists or preformatted text because
-ordinary Telegram messages do not support heading or table tags. More tags are
-listed in [Telegram's formatting reference](https://core.telegram.org/bots/api#formatting-options).
+For ordinary `--text` messages, use bold for short headings. Use `--rich`
+for native tables and structured reports. Keep interactive questions on
+`--text --prompt`. See [ordinary formatting options](https://core.telegram.org/bots/api#formatting-options).
 
 For example, if the user requests the final commit hash in a completion ping,
 format it as code, just as you would in chat:
@@ -217,7 +255,7 @@ Button labels are literal text and are escaped when appended to a formatted
 question. Use `--parse-mode plain` when forwarding the user's verbatim text or
 when they request plain text, unless they explicitly request a formatting mode.
 
-Telegram permits 4096 characters per message and 1024 per caption after
+Telegram permits 4096 characters per ordinary message and 1024 per caption after
 formatting is parsed. It validates formatted lengths and malformed markup;
 `--dry-run` reports the mode but cannot validate Telegram's parsing. An API
 error is a failed send, not a reason to silently resend plain text. If the installed
