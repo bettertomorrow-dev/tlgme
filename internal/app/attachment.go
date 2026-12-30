@@ -38,11 +38,9 @@ type outgoing struct {
 
 func (opts cliOptions) outgoing(stdin io.Reader) (outgoing, error) {
 	message := outgoing{text: opts.text.value, parseMode: opts.parseMode.value, buttons: opts.buttons, silent: opts.silent, retries: opts.retry.value}
-	if opts.rich.set || opts.richHTML.set {
-		path := opts.rich.value
+	if path := opts.richPath(); path != "" {
 		message.richFormat = "markdown"
 		if opts.richHTML.set {
-			path = opts.richHTML.value
 			message.richFormat = "html"
 		}
 		if path != "-" {

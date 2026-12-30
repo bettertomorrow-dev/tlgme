@@ -1,7 +1,8 @@
 ---
 name: tlg
 description: >
-  Sends Telegram messages with normal agent-chat formatting via tlgme when a task finishes,
+  Sends Telegram notifications and native Rich Messages with tables, formulas,
+  headings and collapsible sections via tlgme,
   or blocks on a Telegram question by adding --prompt to a tlgme command when
   the agent needs the user's input. Use when the user invokes /tlg or $tlg,
   asks to notify them in Telegram, send them a message, ping in tlg, or says
@@ -44,7 +45,7 @@ retry may deliver a duplicate. Do not add your own retry loop around `tlgme`.
 
 ## Send a Rich Message
 
-Choose `--rich` explicitly for a structured report or native table. Use a UTF-8
+With tlgme v0.2.0 or later, choose `--rich` explicitly for a structured report or native table. Use a UTF-8
 file or `-` for stdin. Keep ordinary notifications and questions on `--text`.
 
 ```bash
@@ -223,11 +224,9 @@ meaning and structure of normal chat formatting with these equivalents:
 | Spoilers | `<tg-spoiler>...</tg-spoiler>` |
 | Lists and paragraphs | Literal newlines, `•` bullets, or numbered lines |
 
-Use the formatting the content calls for, just as in chat. A brief plain sentence
-can still be sent with the default HTML mode; decorative tags are not required. Adapt Markdown
-headings to bold text and tables to short lists or preformatted text because
-ordinary Telegram messages do not support heading or table tags. More tags are
-listed in [Telegram's formatting reference](https://core.telegram.org/bots/api#formatting-options).
+For ordinary `--text` messages, use bold for short headings. Use `--rich`
+for native tables and structured reports. Keep interactive questions on
+`--text --prompt`. See [ordinary formatting options](https://core.telegram.org/bots/api#formatting-options).
 
 For example, if the user requests the final commit hash in a completion ping,
 format it as code, just as you would in chat:

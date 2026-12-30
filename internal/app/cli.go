@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
@@ -79,6 +80,10 @@ type settings struct {
 	chatID *chatTarget
 }
 
+func (opts cliOptions) richPath() string {
+	return cmp.Or(opts.rich.value, opts.richHTML.value)
+}
+
 func (opts cliOptions) hasMessage() bool {
 	return opts.text.set || opts.image.set || opts.file.set || opts.rich.set || opts.richHTML.set
 }
@@ -117,7 +122,7 @@ func parseCLI(args []string) (cliOptions, error) {
 		if opts.rich.set && opts.richHTML.set || opts.text.set || opts.image.set || opts.file.set || opts.parseMode.set || opts.prompt {
 			return cliOptions{}, errors.New("choose only one of --rich or --rich-html, without --text, --parse-mode, attachments or --prompt")
 		}
-		if strings.TrimSpace(opts.rich.value+opts.richHTML.value) == "" {
+		if strings.TrimSpace(opts.richPath()) == "" {
 			return cliOptions{}, errors.New("rich messages require a file path or - for stdin")
 		}
 	}
